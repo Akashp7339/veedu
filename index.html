@@ -20,6 +20,7 @@ button{background:#146c63;color:#fff}.row{display:flex;gap:6px;margin:8px 0}.row
 </style></head><body><main>
 <h2>Kayiru Veedu 🏠</h2>
 <button id="login">Google-la login</button>
+<div id="info" style="background:#fff;border-radius:10px;padding:8px;font-size:.85rem;overflow-wrap:anywhere"></div><p id="note" role="status" style="font-weight:700"></p>
 <div id="app" hidden>
 <div class="row"><button id="copy">En code copy</button><button id="out">Logout</button></div>
 <div class="row"><input id="code" placeholder="Friend code paste pannunga"><button id="link">Connect</button></div>
@@ -32,7 +33,7 @@ button{background:#146c63;color:#fff}.row{display:flex;gap:6px;margin:8px 0}.row
 <div class="row"><input id="text" placeholder="Message"><button id="send">Anuppu</button></div>
 <label>Photo anuppu: <input id="pic" type="file" accept="image/*"></label>
 <div id="inbox"></div></div>
-<p id="note" role="status"></p>
+
 </main>
 <script type="module">
 const V='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -111,7 +112,7 @@ onAuthStateChanged(auth,u=>{
  uid=u.uid;let last;
  stops.push(onSnapshot(doc(db,'users',uid),s=>{
   if(!s.exists()){save({name:u.displayName||'Friend'});return}
-  me=s.data();draw();if(me.friend!==last){last=me.friend;connect()}},fail));
+  me=s.data();$('info').innerText='Login: '+u.email+'\nEn code: '+uid+'\nSave aana friend code: '+(me.friend||'illa');draw();if(me.friend!==last){last=me.friend;connect()}},fail));
 });
 </script><script type="module">
 const $=id=>document.getElementById(id);
