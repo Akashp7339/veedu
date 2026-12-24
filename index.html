@@ -113,4 +113,60 @@ onAuthStateChanged(auth,u=>{
   if(!s.exists()){save({name:u.displayName||'Friend'});return}
   me=s.data();draw();if(me.friend!==last){last=me.friend;connect()}},fail));
 });
-</script></body></html>
+</script><script type="module">
+const $=id=>document.getElementById(id);
+const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+const box=document.createElement('div');
+box.innerHTML='<div id="stage" style="height:260px;border-radius:12px;overflow:hidden"></div><button id="ride" style="width:100%;margin-top:6px">Demo ride 🚗</button>';
+$('app').prepend(box);
+const stage=$('stage'),r=new T.WebGLRenderer({antialias:true}),S=new T.Scene(),cam=new T.PerspectiveCamera(50,1.6,.1,100);
+stage.append(r.domElement);S.background=new T.Color('#9fd3ee');
+S.add(new T.HemisphereLight(0xffffff,0x556644,2.5));
+const add=(g,c,x,y,z,p=S)=>{const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m};
+const B=(w,h,d)=>new T.BoxGeometry(w,h,d);
+add(B(60,.1,30),'#6aa84f',0,-.1,0);add(B(60,.1,3),'#444',0,0,2);
+for(let x=-28;x<30;x+=3)add(B(1.4,.02,.12),'#fff',x,.07,2);
+function house(x,wall){
+ add(B(4,2.6,.15),'#7a4a2b',x,1.3,-4.2);
+ for(const s of[-1,1])add(B(1.5,2.6,.2),wall,x+s*1.25,1.3,-2);
+ add(B(1,.8,.2),wall,x,2.2,-2);
+ for(const s of[-1,1])add(B(.2,2.6,2.2),wall,x+s*1.9,1.3,-3.1);
+ add(new T.ConeGeometry(3.1,1.4,4),'#b23a48',x,3.3,-3.1).rotation.y=Math.PI/4;
+ const hinge=new T.Group();hinge.position.set(x-.5,0,-1.9);S.add(hinge);
+ add(B(1,1.8,.1),'#5b3218',.5,.9,0,hinge);add(new T.SphereGeometry(.07),'#f6c85f',.85,.9,.1,hinge);
+ return hinge}
+const doors=[house(-7,'#f6c85f'),house(-1.5,'#e8a0a8'),house(4,'#a8d5a2'),house(9.5,'#c3b1e1')];
+const car=new T.Group();S.add(car);
+add(B(2,.5,1),'#d62828',0,.55,0,car);add(B(1.1,.45,.9),'#bfe6ff',-.1,1,0,car);
+for(const x of[-.65,.65])for(const z of[-.52,.52])add(new T.CylinderGeometry(.28,.28,.15,16),'#111',x,.28,z,car).rotation.x=Math.PI/2;
+const man=new T.Group();S.add(man);man.visible=false;
+add(new T.CylinderGeometry(.22,.28,.8),'#2a6f97',0,.6,0,man);
+const head=add(new T.SphereGeometry(.28),'#c68a62',0,1.3,0,man);
+const face=add(new T.CircleGeometry(.25,24),'#c68a62',0,1.3,.29,man);
+let mine='',start=0,from=-7,to=4,target=1,walking=false;
+function go(dest){
+ const src=mine;face.visible=!!src;
+ if(src)new T.TextureLoader().load(src,t=>{t.colorSpace=T.SRGBColorSpace;face.material.color.set('#fff');face.material.map=t;face.material.needsUpdate=true});
+ from=dest===2?-7:4;to=dest===2?4:-7;target=dest;start=performance.now();walking=true;
+ $('stage').scrollIntoView({block:'nearest'})}
+car.position.set(-7,0,2);
+const lerp=T.MathUtils.lerp,clamp=v=>Math.min(1,Math.max(0,v));
+r.setAnimationLoop(now=>{
+ const w=stage.clientWidth;if(!w)return;
+ if(r.domElement.width!==w){r.setSize(w,260,false);r.domElement.style.width='100%';cam.aspect=w/260;cam.updateProjectionMatrix()}
+ let x=car.position.x,z=9,y=3.5;
+ if(walking){const t=(now-start)/1000,drive=clamp(t/4),open=clamp(t-4.5),walk=clamp((t-5.5)/3);
+  x=lerp(from,to,drive*drive*(3-2*drive));car.position.x=x;car.rotation.y=to<from?Math.PI:0;
+  const door=doors[target===2?2:0];door.rotation.y=-1.9*open;
+  man.visible=t>4;man.position.set(to,Math.abs(Math.sin(t*9))*.08*(walk<1),lerp(1.2,-3,walk));
+  z=lerp(9,4,walk);y=lerp(3.5,1.8,walk)}
+ cam.position.set(x,y,z);cam.lookAt(x,1.2,-2);r.render(S,cam)});
+const keep=()=>{if($('who').textContent==='En veedu')mine=$('hero').getAttribute('src')};
+new MutationObserver(keep).observe($('hero'),{attributes:true});keep();
+const reset=()=>doors.forEach(d=>d.rotation.y=0);
+let at=1;
+const travel=d=>{reset();at=d;go(d)};
+$('ride').onclick=()=>travel(at===2?1:2);
+new MutationObserver(()=>{const d=$('who').textContent==='En veedu'?1:2;if(d!==at)travel(d)}).observe($('who'),{childList:true});
+</script>
+</body></html>
