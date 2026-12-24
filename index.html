@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ta"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kayiru Veedu</title>
+<style>
+body{margin:0;background:#e6f1f4;color:#17323a;font:16px system-ui,sans-serif}main{max-width:440px;margin:auto;padding:12px}
+button,input,select{font:inherit;padding:9px;border-radius:10px;border:1px solid #146c63;background:#fff;color:#17323a}
+button{background:#146c63;color:#fff}.row{display:flex;gap:6px;margin:8px 0}.row input,.row select{flex:1;min-width:0}
+.roof{height:36px;background:#b23a48;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#home{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#17323a;padding:5px}
+#home button{background:#f6c85f;color:#17323a;min-height:90px;border-radius:0}#home span{display:block;font-size:1.8rem}
+#home .on{outline:3px dashed #b23a48;outline-offset:-6px}
+#hero{display:block;margin:6px auto;width:64px;height:64px;border-radius:50%;object-fit:cover;animation:hop 1s infinite alternate}
+@keyframes hop{to{transform:translateY(-8px) rotate(6deg)}}
+.rope{position:relative;height:40px;border-top:4px dashed #a9773f;margin-top:26px}
+#parcel{position:absolute;top:-22px;left:0;font-size:2rem;visibility:hidden}#parcel.go{visibility:visible;animation:s 2s forwards}
+@keyframes s{to{left:calc(100% - 40px)}}
+.msg{background:#fff;border-radius:12px;padding:8px 12px;margin:6px 0;overflow-wrap:anywhere}.msg img{max-width:100%}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h2>Kayiru Veedu 🏠</h2>
+<button id="login">Google-la login</button>
+<div id="app" hidden>
+<div class="row"><button id="copy">En code copy</button><button id="out">Logout</button></div>
+<div class="row"><input id="code" placeholder="Friend code paste pannunga"><button id="link">Connect</button></div>
+<div class="row"><input id="secret" type="password" placeholder="Secret code (8+ letters)"><button id="unlock">Open</button></div>
+<div class="row"><b id="who" style="flex:1"></b><button id="visit">Home visit 🚶</button></div>
+<img id="hero" alt="Character" hidden><div class="roof"></div><div id="home"></div>
+<div id="mine"><div class="row"><select id="item"></select><button id="add">Vai</button><button id="clear">Clear</button></div>
+<label>Unga photo: <input id="face" type="file" accept="image/*"></label></div>
+<div class="rope"><span id="parcel">✉️</span></div>
+<div class="row"><input id="text" placeholder="Message"><button id="send">Anuppu</button></div>
+<label>Photo anuppu: <input id="pic" type="file" accept="image/*"></label>
+<div id="inbox"></div></div>
+<p id="note" role="status"></p>
+</main>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/10.12.2/';
+const {initializeApp}=await import(V+'firebase-app.js');
+const {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}=await import(V+'firebase-auth.js');
+const {getFirestore,doc,setDoc,onSnapshot,collection,addDoc,query,orderBy,limitToLast,serverTimestamp}=await import(V+'firebase-firestore.js');
+const app=initializeApp({apiKey:"AIzaSyAFY5hEuoagOyoUlGi94TIaGTFinkVlHAw",authDomain:"kayiru-veedu.firebaseapp.com",projectId:"kayiru-veedu",storageBucket:"kayiru-veedu.firebasestorage.app",messagingSenderId:"90498059453",appId:"1:90498059453:web:12269721edffb73ff23bd4"});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id),say=t=>$('note').textContent=t;
+let uid,me={},pal=null,visiting=false,room=2,key=null,docs=[],stops=[],palStops=[],timer;
+'🛋️ 🛏️ 📺 🪴 📚 🎸 🐶 🐱 🖼️ 💻 🏏 ☕ 🍛 🧸 🪔 🎄'.split(' ').forEach(x=>$('item').add(new Option(x,x)));
+const chat=()=>[uid,me.friend].sort().join('_');
+const rooms=d=>d?.rooms||['','','🛋️',''];
+const save=data=>setDoc(doc(db,'users',uid),data,{merge:true}).catch(()=>say('Save aagala. Rules publish pannigala-nu paarunga.'));
+const fail=()=>say('Server-la irundhu edukka mudiyala.');
+
+function draw(){
+ const d=visiting?pal:me;
+ $('who').textContent=visiting?(pal?.name||'Friend')+' veedu':'En veedu';
+ $('visit').textContent=visiting?'En veetukku':'Home visit 🚶';$('mine').hidden=visiting;
+ $('hero').hidden=!d?.face;if(d?.face)$('hero').src=d.face;
+ $('home').replaceChildren(...['Bedroom 1','Bedroom 2','Hall','Kitchen'].map((n,i)=>{
+  const b=document.createElement('button'),s=document.createElement('span');b.textContent=n;s.textContent=rooms(d)[i];b.append(s);
+  if(i===room&&!visiting)b.className='on';b.onclick=()=>{room=i;draw()};return b}));
+}
+function connect(){
+ palStops.forEach(f=>f());palStops=[];clearTimeout(timer);pal=null;docs=[];show();
+ if(!me.friend)return;
+ const wait=()=>{say('Friend innum unga code-a Connect pannala. Kaathirukken…');clearTimeout(timer);timer=setTimeout(connect,8000)};
+ palStops.push(onSnapshot(doc(db,'users',me.friend),s=>{pal=s.data();draw()},wait));
+ let first=true;
+ palStops.push(onSnapshot(query(collection(db,'chats',chat(),'msgs'),orderBy('at'),limitToLast(30)),s=>{
+  if(!first&&s.docChanges().some(c=>c.type==='added'&&c.doc.data().from!==uid))fly(true);
+  first=false;docs=s.docs.map(x=>x.data());say('Connected ✅');show()},wait));
+}
+function fly(back){const p=$('parcel');p.classList.remove('go');void p.offsetWidth;p.style.animationDirection=back?'reverse':'normal';p.classList.add('go')}
+const b64=a=>{let s='';new Uint8Array(a).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let turn=0;
+async function show(){
+ const n=++turn,list=[];
+ for(const m of docs){const d=document.createElement('div');d.className='msg';d.textContent=(m.from===uid?'Neenga: ':'Friend: ');
+  try{const t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(m.iv)},key,un(m.data)));
+   if(m.img&&t.startsWith('data:image/')){const i=new Image();i.src=t;d.append(i)}else d.append(t)}
+  catch(e){d.append('🔒 Sariyaana secret code podunga')}
+  list.unshift(d)}
+ if(n===turn)$('inbox').replaceChildren(...list);
+}
+async function send(text,img){
+ if(!key||!me.friend){say('Mudhalla friend connect panni, secret code Open pannunga.');return false}
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text)));
+ if(data.length>700000){say('Photo romba perusu.');return false}
+ try{fly(false);await addDoc(collection(db,'chats',chat(),'msgs'),{from:uid,iv:b64(iv),data,img,at:serverTimestamp()});return true}
+ catch(e){say('Pogala. Friend-um Connect pannaangala-nu paarunga.');return false}
+}
+async function shrink(file,max){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');
+ c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
+
+$('login').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>say('Login aagala: '+e.code));
+$('out').onclick=()=>signOut(auth).then(()=>location.reload());
+$('copy').onclick=()=>navigator.clipboard.writeText(uid).then(()=>say('Code copy aayiduchu. Friend-ku anuppunga.'),()=>prompt('Unga code',uid));
+$('link').onclick=()=>{const c=$('code').value.trim();if(!/^[A-Za-z0-9]{10,128}$/.test(c)||c===uid)return say('Friend code sari illa.');key=null;save({friend:c})};
+$('unlock').onclick=async()=>{const p=$('secret').value;if(p.length<8||!me.friend)return say('Friend connect panni, 8+ letters podunga.');
+ const enc=new TextEncoder(),base=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']);
+ key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode(chat()),iterations:300000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ say('Secret code set aayiduchu 🔐');show()};
+$('send').onclick=async()=>{const t=$('text').value.trim();if(t&&await send(t,false))$('text').value=''};
+$('pic').onchange=async e=>{const f=e.target.files[0];if(f)try{await send(await shrink(f,700),true)}catch(x){say('Photo open aagala.')}e.target.value=''};
+$('face').onchange=async e=>{const f=e.target.files[0];if(f)try{await save({face:await shrink(f,160)})}catch(x){say('Photo open aagala.')}};
+$('add').onclick=()=>{const r=[...rooms(me)];r[room]+=$('item').value;if(r[room].length<=30)save({rooms:r})};
+$('clear').onclick=()=>{const r=[...rooms(me)];r[room]='';save({rooms:r})};
+$('visit').onclick=()=>{if(!visiting&&!pal)return say('Friend innum connect aagala.');visiting=!visiting;draw()};
+
+onAuthStateChanged(auth,u=>{
+ stops.forEach(f=>f());stops=[];$('login').hidden=!!u;$('app').hidden=!u;if(!u)return;
+ uid=u.uid;let last;
+ stops.push(onSnapshot(doc(db,'users',uid),s=>{
+  if(!s.exists()){save({name:u.displayName||'Friend'});return}
+  me=s.data();draw();if(me.friend!==last){last=me.friend;connect()}},fail));
+});
+</script></body></html>
